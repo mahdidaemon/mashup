@@ -186,11 +186,11 @@ function render() {
   const chip = (label, val, title) => { const e = document.createElement("span"); e.className = "chip"; e.title = title; e.innerHTML = `<span class="mut">${label}</span> <b class="num"></b>`; e.querySelector("b").textContent = val; c.append(e); };
   if (p.voice?.bpm && p.instru?.bpm) {
     const vb = p.voice.bpm, ib = p.instru.bpm, r = p.process?.tempo || 1, b = p.process?.beat_speed || 1;
-    const pc = x => `${x > 1 ? "+" : "−"}${Math.abs((x - 1) * 100).toFixed(0)} %`;
+    const pc = x => `${x > 1 ? "+" : "-"}${Math.abs((x - 1) * 100).toFixed(0)} %`;
     chip("Tempo", `${(vb * r * b).toFixed(1)} BPM`, `Vocals ${vb.toFixed(1)} BPM (${pc(r * b)}), beat ${ib.toFixed(1)} BPM (${b === 1 ? "untouched" : pc(b)})`);
     const sh = p.process?.semitones ?? 0;
     const bsh = p.process?.done?.beat_semitones ?? 0, ks = bsh ? keysAfter(sh, bsh) : null;
-    chip("Key", `${p.voice.key.name} → ${ks ? ks.b.name : p.instru.key.name}`,
+    chip("Key", `${p.voice.key.name} to ${ks ? ks.b.name : p.instru.key.name}`,
       `Vocals shifted ${semiTxt(sh)}${bsh ? `, beat shifted ${semiTxt(bsh)}` : " to the beat's key"}${p.instru.key.tuning_cents ? ` (beat tuned ${Math.round(p.instru.key.tuning_cents)} cents off A440)` : ""}`);
   }
   if (p.voice?.title) chip("Vocals", p.voice.title, p.voice.title);
@@ -207,7 +207,8 @@ function render() {
   if (preparing) {
     const order = ["download", "separate", "analyse", "stretch"];
     const i = order.indexOf(p.step);
-    $("#p-steps").innerHTML = order.map((k, j) => `<li class="${j < i ? "done" : j === i ? "now" : ""}">${STEP_LABEL[k]}</li>`).join("");
+    const check = `<svg class="i step-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>`;
+    $("#p-steps").innerHTML = order.map((k, j) => `<li class="${j < i ? "done" : j === i ? "now" : ""}">${j < i ? check : ""}<span>${STEP_LABEL[k]}</span></li>`).join("");
   }
   $("#p-ready").hidden = p.status !== "ready" && !(p.process?.done && p.step === "stretch");
   if (!$("#p-ready").hidden) { buildControls(); renderRenders(); }
@@ -249,8 +250,8 @@ function buildControls() {
         const row = document.createElement("div");
         row.className = "ctl" + (g.step ? " step" : "");
         const id = `c-${key}`;
-        const nb = (d, t) => g.step ? `<button class="btn mini nb" type="button" data-n="${d}" aria-label="${t} ${label.toLowerCase()}">${d < 0 ? "−" : "+"}</button>` : "";
-        row.innerHTML = `<label class="ctl-l" for="${id}">${label}</label>${nb(-1, "Lower")}<input id="${id}" type="range" min="${min}" max="${max}" step="${step}" data-k="${key}">${nb(1, "Raise")}<span class="vbox"><button type="button" class="rst" title="Back to default" aria-label="${sub ? sub + " " : ""}${label}: back to default" hidden>${ICON_RESET}</button><input type="text" class="val num" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${sub ? sub + " " : ""}${label}, type a value" title="Type a value (Enter), Esc cancels, ↑ ↓ step"></span>`;
+        const nb = (d, t) => g.step ? `<button class="btn mini nb" type="button" data-n="${d}" aria-label="${t} ${label.toLowerCase()}">${d < 0 ? "-" : "+"}</button>` : "";
+        row.innerHTML = `<label class="ctl-l" for="${id}">${label}</label>${nb(-1, "Lower")}<input id="${id}" type="range" min="${min}" max="${max}" step="${step}" data-k="${key}">${nb(1, "Raise")}<span class="vbox"><button type="button" class="rst" title="Back to default" aria-label="${sub ? sub + " " : ""}${label}: back to default" hidden>${ICON_RESET}</button><input type="text" class="val num" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${sub ? sub + " " : ""}${label}, type a value" title="Type a value (Enter), Esc cancels, Up and Down arrows step"></span>`;
         if (hint) {   // hover on a computer; on a phone, tapping the name shows it
           const l = row.querySelector("label"); l.title = hint; l.classList.add("has-hint");
           l.addEventListener("click", () => { if (matchMedia("(hover: none)").matches) toast(`${label}: ${hint}`); });
@@ -320,7 +321,7 @@ function parseNum(s, off) {
   const m = s.match(/^[-+]?(\d+\.?\d*|\.\d+)/); return m ? parseFloat(m[0]) : NaN;
 }
 // A value shown as text that can be typed over: focus shows the bare number, Enter or leaving takes it, Esc cancels,
-// ↑ ↓ step. o: text() shown at rest, edit() number shown while typing, put(n) applies a typed number, step, off.
+// Up and Down arrows step. o: text() shown at rest, edit() number shown while typing, put(n) applies a typed number, step, off.
 function numField(inp, o) {
   let esc = false;
   const refresh = () => { if (document.activeElement !== inp) { inp.value = o.text(); inp.removeAttribute("aria-invalid"); } };
@@ -361,14 +362,14 @@ function lineupSum() {
   const vb = p.vocal_bars || 0, parts = [];
   if (vb) parts.push(`Vocals ${vb > 0 ? "later" : "earlier"} by ${Math.abs(vb)} bar${Math.abs(vb) === 1 ? "" : "s"}`);
   if (Math.abs(sec) >= 0.0005) parts.push(`Beat ${sec > 0 ? "later" : "earlier"} by ${Math.abs(sec).toFixed(2)} s`);
-  el.textContent = parts.length ? parts.join(" · ") : "As detected";
+  el.textContent = parts.length ? parts.join(", ") : "As detected";
 }
 function buildTempo(card) {
   card.insertAdjacentHTML("beforeend", `<div class="tempo-cols">
     <div class="ctl pitch"><span class="ctl-l">Vocal tempo</span><div class="seg" id="speed" role="group" aria-label="Vocal tempo"></div></div>
-    <div class="ctl pitch ft"><label class="ctl-l" for="ft-bpm">Final tempo</label><div class="ft-box"><div class="stepper"><button class="btn mini" type="button" data-b="-1" aria-label="1 BPM slower">−</button><input type="text" class="val sv num" id="ft-bpm" inputmode="decimal" autocomplete="off" spellcheck="false" title="Type a tempo in BPM (Enter)"><button class="btn mini" type="button" data-b="1" aria-label="1 BPM faster">+</button></div><div class="seg" id="ft-mode" role="group" aria-label="Who changes speed"></div><span class="ft-info mut num" id="ft-info"></span></div></div>
-    <div class="ctl pitch"><label class="ctl-l" for="semi">Vocal pitch</label><div class="ft-box"><div class="stepper"><button class="btn mini" type="button" data-d="-1" aria-label="Vocals one semitone lower">−</button><input type="text" class="val sv num" id="semi" inputmode="decimal" autocomplete="off" spellcheck="false" title="Type semitones, decimals for fine tuning (-0.3)"><button class="btn mini" type="button" data-d="1" aria-label="Vocals one semitone higher">+</button></div><span class="key-n" id="semi-key"></span></div></div>
-    <div class="ctl pitch"><label class="ctl-l" for="bsemi">Beat pitch</label><div class="ft-box"><div class="stepper"><button class="btn mini" type="button" data-bd="-1" aria-label="Beat one semitone lower">−</button><input type="text" class="val sv num" id="bsemi" inputmode="decimal" autocomplete="off" spellcheck="false" title="Type semitones, decimals for fine tuning (-0.3)"><button class="btn mini" type="button" data-bd="1" aria-label="Beat one semitone higher">+</button></div><span class="key-n" id="bsemi-key"></span><label class="chk" title="When the beat moves, the vocals move with it and stay in key"><input type="checkbox" id="follow" checked>Vocals follow</label></div></div>
+    <div class="ctl pitch ft"><label class="ctl-l" for="ft-bpm">Final tempo</label><div class="ft-box"><div class="stepper"><button class="btn mini" type="button" data-b="-1" aria-label="1 BPM slower">-</button><input type="text" class="val sv num" id="ft-bpm" inputmode="decimal" autocomplete="off" spellcheck="false" title="Type a tempo in BPM (Enter)"><button class="btn mini" type="button" data-b="1" aria-label="1 BPM faster">+</button></div><div class="seg" id="ft-mode" role="group" aria-label="Who changes speed"></div><span class="ft-info mut num" id="ft-info"></span></div></div>
+    <div class="ctl pitch"><label class="ctl-l" for="semi">Vocal pitch</label><div class="ft-box"><div class="stepper"><button class="btn mini" type="button" data-d="-1" aria-label="Vocals one semitone lower">-</button><input type="text" class="val sv num" id="semi" inputmode="decimal" autocomplete="off" spellcheck="false" title="Type semitones, decimals for fine tuning (-0.3)"><button class="btn mini" type="button" data-d="1" aria-label="Vocals one semitone higher">+</button></div><span class="key-n" id="semi-key"></span></div></div>
+    <div class="ctl pitch"><label class="ctl-l" for="bsemi">Beat pitch</label><div class="ft-box"><div class="stepper"><button class="btn mini" type="button" data-bd="-1" aria-label="Beat one semitone lower">-</button><input type="text" class="val sv num" id="bsemi" inputmode="decimal" autocomplete="off" spellcheck="false" title="Type semitones, decimals for fine tuning (-0.3)"><button class="btn mini" type="button" data-bd="1" aria-label="Beat one semitone higher">+</button></div><span class="key-n" id="bsemi-key"></span><button type="button" class="chk switch-row" role="switch" aria-checked="true" id="follow" title="When the beat moves, the vocals move with it and stay in key"><span>Vocals follow</span><i class="sw-track" aria-hidden="true"></i></button></div></div>
   </div>
   <div class="apply-row" id="apply-row" hidden><span class="mut" id="apply-what"></span><button class="btn pri" type="button" id="btn-apply-pitch" title="The pitch is previewed live; tempo changes are heard once applied (about a minute)">Apply</button></div>`);
   const setBpm = (bpm, typed) => { const ib = cur.instru.bpm; if (typed && (bpm < ib / 2 - 0.05 || bpm > ib * 2 + 0.05)) toast(`Final tempo goes from ${(ib / 2).toFixed(1)} to ${(ib * 2).toFixed(1)} BPM`); st.beat = Math.max(0.5, Math.min(2, Math.round(bpm / ib * 1e4) / 1e4)); showSemi(); };
@@ -377,7 +378,7 @@ function buildTempo(card) {
   const setBeatSemi = (n, typed) => {
     limit(n, typed);
     const old = beatSemi(); let nb = clampSemi(n);
-    if (card.querySelector("#follow").checked) {   // the vocals keep their distance: the beat stops where they reach ±12
+    if (card.querySelector("#follow").getAttribute("aria-checked") === "true") {   // the vocals keep their distance: the beat stops where they reach ±12
       const v = st.semi ?? cur.process.semitones, nv = clampSemi(v + nb - old);
       if (Math.abs(nv - v - (nb - old)) > 1e-6) { nb = clampSemi(old + nv - v); toast("Stopped there: the vocals reached their ±12 limit"); }
       st.semi = nv;
@@ -392,6 +393,8 @@ function buildTempo(card) {
   ];
   card.addEventListener("click", e => {
     const t = e.target.closest("[data-t]"), b = e.target.closest("[data-b]"), m = e.target.closest("[data-s]"), d = e.target.closest("[data-d]"), bd = e.target.closest("[data-bd]");
+    const fw = e.target.closest("#follow");
+    if (fw) fw.setAttribute("aria-checked", String(fw.getAttribute("aria-checked") !== "true"));
     if (t) { st.tempo = +t.dataset.t; showSemi(); }
     if (b) setBpm(Math.round(cur.instru.bpm * beatSpeed() + +b.dataset.b));
     if (m) { st.beat = +m.dataset.s; showSemi(); }
@@ -465,8 +468,8 @@ function showSemi() {
   }
   // final tempo: beat speed s, vocals at tv × s; "best quality" stretches both by the same amount
   const ib = cur.instru.bpm, s = beatSpeed(), vr = tv * s;
-  const pc = x => Math.abs(x - 1) < 0.005 ? "as is" : `${x > 1 ? "+" : "−"}${Math.abs((x - 1) * 100).toFixed(0)} %`;
-  $("#ft-info").textContent = `Beat ${pc(s)} · Vocals ${pc(vr)}`;
+  const pc = x => Math.abs(x - 1) < 0.005 ? "as is" : `${x > 1 ? "+" : "-"}${Math.abs((x - 1) * 100).toFixed(0)} %`;
+  $("#ft-info").textContent = `Beat ${pc(s)}, Vocals ${pc(vr)}`;
   const modes = [["Beat as is", 1, "The beat keeps its speed: only the vocals change"], ["Best quality", 1 / Math.sqrt(tv), "Both stretched by the same amount: the least damage to each"], ["Vocals as is", 1 / tv, "The vocals keep their speed: only the beat changes"]];
   const fm = $("#ft-mode"); fm.innerHTML = "";
   for (const [label, x, title] of modes) {
@@ -860,14 +863,14 @@ function drawOverview() {
   g.fillStyle = css("--accsoft"); g.fillRect(x0, 0, x1 - x0, h);
   g.fillStyle = css("--line2");
   for (let k = 0, t = i.phase; t < D; k++, t += i.bar) if (k % 4 === 0) g.fillRect(t / D * w, k % 16 === 0 ? 0 : h - 6, 1, k % 16 === 0 ? h : 6);
-  g.font = `600 10px ${css("--font")}`; g.fillStyle = css("--mut");
-  for (let k = 0, t = i.phase; t < D; k += 16, t += 16 * i.bar) g.fillText(String(k + 1), t / D * w + 3, 11);
+  g.font = `600 12px ${css("--font")}`; g.fillStyle = css("--mut");
+  for (let k = 0, t = i.phase; t < D; k += 16, t += 16 * i.bar) g.fillText(String(k + 1), t / D * w + 3, 13);
   for (let x = 0; x < w; x++) {
     const a0 = Math.floor(x / w * ip.length), a1 = Math.max(a0 + 1, Math.floor((x + 1) / w * ip.length)); let m = 0;
     for (let j = a0; j < a1; j++) m = Math.max(m, ip[j]);
-    const inLoop = x >= x0 && x < x1, a = m * (h - 18);
+    const inLoop = x >= x0 && x < x1, a = m * (h - 22);
     g.fillStyle = inLoop ? css("--acc") : css("--mut"); g.globalAlpha = inLoop ? 0.95 : 0.45;
-    g.fillRect(x, 14 + (h - 14) / 2 - a / 2, 1, Math.max(1, a));
+    g.fillRect(x, 17 + (h - 19) / 2 - a / 2, 1, Math.max(1, a));
   }
   g.globalAlpha = 1;
   $("#overview").setAttribute("aria-label", `Loop: bars ${p.loop_bar + 1} to ${p.loop_bar + p.loop_bars}`);
@@ -929,9 +932,9 @@ const prev = { a: new Audio(), file: null };
 prev.a.preload = "none";
 function stopPreview() { prev.a.pause(); prev.file = null; for (const b of document.querySelectorAll(".r-play")) setRowIcon(b, false); }
 function setRowIcon(b, on) { b.innerHTML = on ? ICON_PAUSE : ICON_PLAY; b.setAttribute("aria-label", on ? "Pause this export" : "Play this export"); b.closest(".r-row")?.classList.toggle("playing", on); }
-const ICON_PLAY = `<svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3l10 6-10 6z" fill="currentColor"/></svg>`;
-const ICON_RESET = `<svg width="13" height="13" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7a4.5 4.5 0 1 0 1.4-3.3M2.5 1.8v2.4h2.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-const ICON_PAUSE = `<svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 3h3.5v12H4zM10.5 3H14v12h-3.5z" fill="currentColor"/></svg>`;
+const ICON_PLAY = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>`;
+const ICON_RESET = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/></svg>`;
+const ICON_PAUSE = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`;
 prev.a.addEventListener("timeupdate", () => {
   const row = document.querySelector(`.r-row[data-file="${prev.file}"]`); if (!row || !prev.a.duration) return;
   row.querySelector(".r-bar i").style.transform = `scaleX(${prev.a.currentTime / prev.a.duration})`;
@@ -976,6 +979,26 @@ function renderRenders() {
   }
 }
 
+// ---------- file buttons (hidden native input, chosen file name shown) ----------
+function refreshFiles(form) {
+  const root = form || document;
+  for (const btn of root.querySelectorAll("[data-file-for]")) {
+    const frm = btn.closest("form") || root;
+    const inp = frm.querySelector(`input[name="${btn.dataset.fileFor}"]`);
+    const name = btn.closest(".filepick")?.querySelector(".file-name");
+    const label = btn.querySelector(".fbtn-t") || btn;
+    const f = inp?.files?.[0];
+    const text = f ? "Change file" : "Choose file";
+    if (label.textContent !== text) label.textContent = text;
+    if (name) { if (name.textContent !== (f ? f.name : "No file")) name.textContent = f ? f.name : "No file"; name.classList.toggle("has", !!f); name.title = f ? f.name : ""; }
+  }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("[data-file-for]"); if (!b) return;
+  b.closest("form")?.querySelector(`input[name="${b.dataset.fileFor}"]`)?.click();
+});
+document.addEventListener("change", (e) => { if (e.target.matches?.("input[type=file]")) refreshFiles(e.target.closest("form")); });
+
 // ---------- ui plumbing ----------
 let toastT = 0;
 function toast(msg, bad) {
@@ -988,7 +1011,7 @@ function confirmBox(text) {
   return new Promise(res => d.addEventListener("close", () => res(d.returnValue === "ok"), { once: true }));
 }
 let newOpener = null;
-function openNew(e) { newOpener = e?.currentTarget || document.activeElement; $("#new-err").hidden = true; $("#form-new").reset(); $("#dlg-new").showModal(); }
+function openNew(e) { newOpener = e?.currentTarget || document.activeElement; $("#new-err").hidden = true; $("#form-new").reset(); refreshFiles($("#form-new")); $("#dlg-new").showModal(); }
 $("#btn-new").onclick = openNew;
 document.addEventListener("click", e => { if (e.target.closest("[data-open-new]")) openNew(e); });
 $("#btn-cancel-new").onclick = () => $("#dlg-new").close();
@@ -1032,7 +1055,7 @@ $("#form-fix").addEventListener("submit", async e => {
   try {
     const body = { voice_url: await sourceOf(f, "voice", cur.voice.url), instru_url: await sourceOf(f, "instru", cur.instru.url) };
     await api(`/api/projects/${cur.id}`, { method: "PUT", body: JSON.stringify(body) });
-    f.voice_file.value = f.instru_file.value = "";
+    f.voice_file.value = f.instru_file.value = ""; refreshFiles(f);
     cur = { ...(await api(`/api/projects/${cur.id}/retry`, { method: "POST" })), params: cur.params }; render(); watch();
   } catch (err) { m.textContent = err.message; m.hidden = false; }
 });
@@ -1074,4 +1097,5 @@ document.querySelector("#mutes").addEventListener("click", e => {
   drawWave();
 });
 addEventListener("hashchange", () => openProject(location.hash.slice(1)));
+refreshFiles();
 openProject(location.hash.slice(1));
