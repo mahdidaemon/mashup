@@ -48,12 +48,12 @@ class TokensAndContrast(unittest.TestCase):
     def test_design_contract_documented(self):
         self.assertIn("# Product: mashup", (ROOT / "PRODUCT.md").read_text())
         d = (ROOT / "DESIGN.md").read_text()
-        for key in ("#f5f5f6", "#141414", "bg-canvas", "text-muted", "action-primary", "accent"):
+        for key in ("#fcfcfc", "#09090b", "bg-canvas", "text-muted", "action-primary"):
             self.assertIn(key, d)
-        self.assertIn("--bg:#f5f5f6", UI)
-        self.assertIn("--bg:#141414", UI)
-        self.assertIn("--mut:#5f5f64", UI)
-        self.assertIn("--mut:#a3a3a7", UI)
+        self.assertIn("--bg:#fcfcfc", UI)
+        self.assertIn("--bg:#09090b", UI)
+        self.assertIn("--mut:#52525b", UI)
+        self.assertIn("--mut:#a1a1aa", UI)
         self.assertTrue((ROOT / "docs/screenshot.png").stat().st_size > 10000)
         self.assertIn("docs/screenshot.png", (ROOT / "README.md").read_text())
 
